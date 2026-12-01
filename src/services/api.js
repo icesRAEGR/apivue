@@ -2,11 +2,6 @@
 // Dirección base de la API de prácticas
 const API_URL = 'https://rubrika.mx/api/v1'
 
-
-// ==========================================
-// ENTREGABLE 2 - OBTENER TOKEN
-// ==========================================
-
 export async function obtenerToken(correo, licencia) {
 
     const respuesta = await fetch(`${API_URL}/auth/token`, {
@@ -35,10 +30,6 @@ export async function obtenerToken(correo, licencia) {
 }
 
 
-// ==========================================
-// ENTREGABLE 3 - CONSULTAR PERFIL
-// ==========================================
-
 export async function obtenerPerfil() {
 
     const token = localStorage.getItem('token')
@@ -59,7 +50,7 @@ export async function obtenerPerfil() {
         }
     })
 
-    // Comprobar si el token expiró
+    // Token inválido o expirado
     if (respuesta.status === 401) {
 
         localStorage.removeItem('token')
@@ -80,10 +71,6 @@ export async function obtenerPerfil() {
     return datos
 }
 
-
-// ==========================================
-// ENTREGABLE 4 - PETICIONES CON TOKEN
-// ==========================================
 
 async function peticionConToken(ruta, opciones = {}) {
 
@@ -116,26 +103,30 @@ async function peticionConToken(ruta, opciones = {}) {
         )
     }
 
-    // Respuesta sin contenido
+    // Respuesta sin contenido al eliminar
     if (respuesta.status === 204) {
         return null
     }
 
     const datos = await respuesta.json()
 
+    // ENTREGABLE 5 - Manejo de errores de validación
     if (!respuesta.ok) {
-        throw new Error(
+
+        const error = new Error(
             datos.error || `Error ${respuesta.status}`
         )
+
+        // Guardar los errores de cada campo
+        error.detalles = datos.details || {}
+
+        throw error
     }
 
     return datos
 }
 
 
-// ==========================================
-// ENTREGABLE 4 - LISTADO DE ITEMS
-// ==========================================
 
 export async function obtenerItems(busqueda = '', pagina = 1) {
 
@@ -144,7 +135,7 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
         per_page: 5
     })
 
-    // Agregar parámetro de búsqueda
+    // Agregar el parámetro de búsqueda
     if (busqueda) {
         parametros.append('q', busqueda)
     }
@@ -153,11 +144,42 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
 }
 
 
-// ==========================================
-// ENTREGABLE 4 - DETALLE DE UN ITEM
-// ==========================================
 
 export async function obtenerItem(id) {
 
     return peticionConToken(`/items/${id}`)
+}
+
+
+
+export async function crearItem(datos) {
+
+    return peticionConToken('/items', {
+
+        method: 'POST',
+
+        body: JSON.stringify(datos)
+    })
+}
+
+
+
+export async function actualizarItem(id, datos) {
+
+    return peticionConToken(`/items/${id}`, {
+
+        method: 'PATCH',
+
+        body: JSON.stringify(datos)
+    })
+}
+
+
+
+export async function eliminarItem(id) {
+
+    return peticionConToken(`/items/${id}`, {
+
+        method: 'DELETE'
+    })
 }

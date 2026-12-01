@@ -1,10 +1,19 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { obtenerItems } from '../services/api.js'
+import { obtenerItems, eliminarItem } from '../services/api.js'
 
-const emit = defineEmits(['ver-detalle'])
 
+// Eventos
+const emit = defineEmits([
+    'ver-detalle',
+    'nuevo',
+    'editar',
+    'eliminado'
+])
+
+
+// Variables
 const items = ref([])
 const meta = ref(null)
 const busqueda = ref('')
@@ -36,6 +45,7 @@ async function cargarItems() {
     } finally {
 
         cargando.value = false
+
     }
 }
 
@@ -48,7 +58,7 @@ function buscar() {
 }
 
 
-// Limpiar la búsqueda
+// Limpiar búsqueda
 function limpiarBusqueda() {
 
     busqueda.value = ''
@@ -63,12 +73,53 @@ function irAPagina(numero) {
     cargarItems()
 }
 
+
+// Eliminar un producto
+async function borrar(item) {
+
+    const confirmado = confirm(
+        `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
+    )
+
+    if (!confirmado) return
+
+    try {
+
+        await eliminarItem(item.id)
+
+        // Regresar de página si era el último item
+        if (
+            items.value.length === 1 &&
+            pagina.value > 1
+        ) {
+            pagina.value--
+        }
+
+        await cargarItems()
+
+        emit('eliminado')
+
+    } catch (e) {
+
+        error.value = e.message
+
+    }
+}
+
+
 onMounted(cargarItems)
 </script>
+
 
 <template>
 
     <h2>Mis items</h2>
+
+
+    <button @click="emit('nuevo')">
+        + Nuevo item
+    </button>
+
 
     <form @submit.prevent="buscar">
 
@@ -91,6 +142,7 @@ onMounted(cargarItems)
 
     </form>
 
+
     <p v-if="cargando">
         Cargando items...
     </p>
@@ -102,6 +154,7 @@ onMounted(cargarItems)
     <p v-else-if="items.length === 0">
         No hay items para mostrar.
     </p>
+
 
     <template v-else>
 
@@ -118,20 +171,39 @@ onMounted(cargarItems)
 
             <tbody>
 
-                <tr v-for="item in items" :key="item.id">
+                <tr
+                    v-for="item in items"
+                    :key="item.id"
+                >
 
                     <td>{{ item.name }}</td>
 
-                    <td>${{ Number(item.price).toFixed(2) }}</td>
+                    <td>
+                        ${{ Number(item.price).toFixed(2) }}
+                    </td>
 
                     <td>{{ item.quantity }}</td>
 
                     <td>
+
                         <button
                             @click="emit('ver-detalle', item.id)"
                         >
                             Ver detalle
                         </button>
+
+                        <button
+                            @click="emit('editar', item)"
+                        >
+                            Editar
+                        </button>
+
+                        <button
+                            @click="borrar(item)"
+                        >
+                            Eliminar
+                        </button>
+
                     </td>
 
                 </tr>
@@ -139,6 +211,7 @@ onMounted(cargarItems)
             </tbody>
 
         </table>
+
 
         <p>
 
