@@ -1,6 +1,6 @@
 
-// Dirección base de la API de prácticas
 const API_URL = 'https://rubrika.mx/api/v1'
+
 
 export async function obtenerToken(correo, licencia) {
 
@@ -32,43 +32,7 @@ export async function obtenerToken(correo, licencia) {
 
 export async function obtenerPerfil() {
 
-    const token = localStorage.getItem('token')
-
-    if (!token) {
-        throw new Error(
-            'No hay token guardado. Inicia sesión primero.'
-        )
-    }
-
-    const respuesta = await fetch(`${API_URL}/me`, {
-        method: 'GET',
-
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-    })
-
-    // Token inválido o expirado
-    if (respuesta.status === 401) {
-
-        localStorage.removeItem('token')
-
-        throw new Error(
-            'Tu token no es válido o ya expiró. Vuelve a iniciar sesión.'
-        )
-    }
-
-    const datos = await respuesta.json()
-
-    if (!respuesta.ok) {
-        throw new Error(
-            datos.error || 'No se pudo consultar el perfil'
-        )
-    }
-
-    return datos
+    return peticionConToken('/me')
 }
 
 
@@ -82,18 +46,30 @@ async function peticionConToken(ruta, opciones = {}) {
         )
     }
 
-    const respuesta = await fetch(`${API_URL}${ruta}`, {
+    let respuesta
 
-        ...opciones,
+    try {
 
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-    })
+        respuesta = await fetch(`${API_URL}${ruta}`, {
 
-    // Token inválido o expirado
+            ...opciones,
+
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        })
+
+    } catch {
+
+        throw new Error(
+            navigator.onLine
+                ? 'No se pudo conectar con la API. Intenta de nuevo.'
+                : 'Sin conexión y sin datos guardados para esta consulta.'
+        )
+    }
+
     if (respuesta.status === 401) {
 
         localStorage.removeItem('token')
@@ -103,21 +79,19 @@ async function peticionConToken(ruta, opciones = {}) {
         )
     }
 
-    // Respuesta sin contenido al eliminar
     if (respuesta.status === 204) {
+
         return null
     }
 
     const datos = await respuesta.json()
 
-    // ENTREGABLE 5 - Manejo de errores de validación
     if (!respuesta.ok) {
 
         const error = new Error(
             datos.error || `Error ${respuesta.status}`
         )
 
-        // Guardar los errores de cada campo
         error.detalles = datos.details || {}
 
         throw error
@@ -127,7 +101,6 @@ async function peticionConToken(ruta, opciones = {}) {
 }
 
 
-
 export async function obtenerItems(busqueda = '', pagina = 1) {
 
     const parametros = new URLSearchParams({
@@ -135,7 +108,6 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
         per_page: 5
     })
 
-    // Agregar el parámetro de búsqueda
     if (busqueda) {
         parametros.append('q', busqueda)
     }
@@ -144,12 +116,10 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
 }
 
 
-
 export async function obtenerItem(id) {
 
     return peticionConToken(`/items/${id}`)
 }
-
 
 
 export async function crearItem(datos) {
@@ -163,7 +133,6 @@ export async function crearItem(datos) {
 }
 
 
-
 export async function actualizarItem(id, datos) {
 
     return peticionConToken(`/items/${id}`, {
@@ -173,7 +142,6 @@ export async function actualizarItem(id, datos) {
         body: JSON.stringify(datos)
     })
 }
-
 
 
 export async function eliminarItem(id) {

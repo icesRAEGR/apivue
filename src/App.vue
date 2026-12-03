@@ -8,8 +8,9 @@ import ListaItems from './components/ListaItems.vue'
 import DetalleItem from './components/DetalleItem.vue'
 import FormularioItem from './components/FormularioItem.vue'
 
+import { enLinea } from './services/conexion.js'
 
-// Variables principales
+
 const token = ref(localStorage.getItem('token'))
 
 const itemSeleccionado = ref(null)
@@ -21,40 +22,41 @@ const itemEditando = ref(null)
 const recargarPerfil = ref(0)
 
 
-// Iniciar sesión
 function alIniciarSesion(nuevoToken) {
 
     token.value = nuevoToken
 }
 
 
-// Cerrar sesión
-function alCerrarSesion() {
+async function alCerrarSesion() {
 
     localStorage.removeItem('token')
 
     token.value = null
+
     itemSeleccionado.value = null
 
     cerrarFormulario()
+
+    if ('caches' in window) {
+
+        await caches.delete('api-rubrika')
+    }
 }
 
 
-// Ver detalle
 function verDetalle(id) {
 
     itemSeleccionado.value = id
 }
 
 
-// Regresar a la lista
 function volverALista() {
 
     itemSeleccionado.value = null
 }
 
 
-// Abrir formulario vacío
 function nuevoItem() {
 
     itemEditando.value = null
@@ -63,7 +65,6 @@ function nuevoItem() {
 }
 
 
-// Abrir formulario de edición
 function editarItem(item) {
 
     itemEditando.value = item
@@ -72,7 +73,6 @@ function editarItem(item) {
 }
 
 
-// Cerrar formulario
 function cerrarFormulario() {
 
     mostrarFormulario.value = false
@@ -81,7 +81,6 @@ function cerrarFormulario() {
 }
 
 
-// Después de guardar un producto
 function alGuardar() {
 
     cerrarFormulario()
@@ -90,7 +89,6 @@ function alGuardar() {
 }
 
 
-// Después de eliminar un producto
 function alEliminar() {
 
     recargarPerfil.value++
@@ -99,6 +97,13 @@ function alEliminar() {
 
 
 <template>
+
+    <p v-if="!enLinea" class="aviso-offline">
+
+        Sin conexión. Estás viendo los últimos datos guardados.
+
+    </p>
+
 
     <template v-if="token">
 
@@ -140,3 +145,15 @@ function alEliminar() {
     />
 
 </template>
+
+
+<style>
+
+.aviso-offline {
+    background: #fff3cd;
+    color: #664d03;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+</style>
