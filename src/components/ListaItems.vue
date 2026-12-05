@@ -1,6 +1,5 @@
-
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 
 import {
     obtenerItems,
@@ -9,6 +8,9 @@ import {
 
 import { enLinea } from '../services/conexion.js'
 
+import {
+    guardarPendiente
+} from '../services/sincronizacion.js'
 
 const emit = defineEmits([
     'ver-detalle',
@@ -17,24 +19,16 @@ const emit = defineEmits([
     'eliminado'
 ])
 
-
 const items = ref([])
-
 const meta = ref(null)
-
 const busqueda = ref('')
-
 const pagina = ref(1)
-
 const cargando = ref(true)
-
 const error = ref('')
-
 
 async function cargarItems() {
 
     cargando.value = true
-
     error.value = ''
 
     try {
@@ -45,7 +39,6 @@ async function cargarItems() {
         )
 
         items.value = respuesta.data
-
         meta.value = respuesta.meta
 
     } catch (e) {
@@ -58,14 +51,12 @@ async function cargarItems() {
     }
 }
 
-
 function buscar() {
 
     pagina.value = 1
 
     cargarItems()
 }
-
 
 function limpiarBusqueda() {
 
@@ -74,7 +65,6 @@ function limpiarBusqueda() {
     buscar()
 }
 
-
 function irAPagina(numero) {
 
     pagina.value = numero
@@ -82,10 +72,7 @@ function irAPagina(numero) {
     cargarItems()
 }
 
-
 async function borrar(item) {
-
-    if (!enLinea.value) return
 
     const confirmado = confirm(
         `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
@@ -94,6 +81,23 @@ async function borrar(item) {
     if (!confirmado) return
 
     try {
+
+        if (!enLinea.value) {
+
+            await guardarPendiente(
+                'eliminar',
+                item.id,
+                { name: item.name }
+            )
+
+            items.value = items.value.filter(
+                i => i.id !== item.id
+            )
+
+            emit('eliminado')
+
+            return
+        }
 
         await eliminarItem(item.id)
 
@@ -115,41 +119,23 @@ async function borrar(item) {
     }
 }
 
-
-watch(enLinea, (hayConexion) => {
-
-    if (hayConexion) {
-
-        cargarItems()
-    }
-})
-
-
 onMounted(cargarItems)
 </script>
-
 
 <template>
 
     <h2>Mis items</h2>
 
-
-    <button
-        @click="emit('nuevo')"
-        :disabled="!enLinea"
-    >
-
+    <button @click="emit('nuevo')">
         + Nuevo item
-
     </button>
-
 
     <small v-if="!enLinea">
 
-        Para crear, editar o eliminar necesitas conexión.
+        Sin conexión: tus cambios se guardarán
+        y se enviarán cuando vuelva Internet.
 
     </small>
-
 
     <form @submit.prevent="buscar">
 
@@ -159,62 +145,43 @@ onMounted(cargarItems)
             placeholder="Buscar por nombre"
         />
 
-
         <button type="submit">
-
             Buscar
-
         </button>
-
 
         <button
             type="button"
             @click="limpiarBusqueda"
         >
-
             Limpiar
-
         </button>
 
     </form>
 
-
     <p v-if="cargando">
-
         Cargando items...
-
     </p>
-
 
     <p v-else-if="error">
-
         Error: {{ error }}
-
     </p>
-
 
     <p v-else-if="items.length === 0">
-
         No hay items para mostrar.
-
     </p>
-
 
     <template v-else>
 
         <table>
 
             <thead>
-
                 <tr>
                     <th>Nombre</th>
                     <th>Precio</th>
                     <th>Cantidad</th>
                     <th>Acciones</th>
                 </tr>
-
             </thead>
-
 
             <tbody>
 
@@ -236,29 +203,17 @@ onMounted(cargarItems)
                         <button
                             @click="emit('ver-detalle', item.id)"
                         >
-
                             Ver detalle
-
                         </button>
-
 
                         <button
                             @click="emit('editar', item)"
-                            :disabled="!enLinea"
                         >
-
                             Editar
-
                         </button>
 
-
-                        <button
-                            @click="borrar(item)"
-                            :disabled="!enLinea"
-                        >
-
+                        <button @click="borrar(item)">
                             Eliminar
-
                         </button>
 
                     </td>
@@ -269,30 +224,23 @@ onMounted(cargarItems)
 
         </table>
 
-
         <p>
 
             <button
                 :disabled="pagina <= 1"
                 @click="irAPagina(pagina - 1)"
             >
-
                 Anterior
-
             </button>
-
 
             Página {{ meta.page }} de {{ meta.total_pages }}
             ({{ meta.total }} items)
-
 
             <button
                 :disabled="pagina >= meta.total_pages"
                 @click="irAPagina(pagina + 1)"
             >
-
                 Siguiente
-
             </button>
 
         </p>

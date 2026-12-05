@@ -1,10 +1,16 @@
-
 <script setup>
 import { ref } from 'vue'
-import { crearItem, actualizarItem } from '../services/api.js'
+import {
+    crearItem,
+    actualizarItem
+} from '../services/api.js'
 
+import { enLinea } from '../services/conexion.js'
 
-// Recibir un item cuando se va a editar
+import {
+    guardarPendiente
+} from '../services/sincronizacion.js'
+
 const props = defineProps({
     item: {
         type: Object,
@@ -12,16 +18,13 @@ const props = defineProps({
     }
 })
 
+const emit = defineEmits([
+    'guardado',
+    'cancelar'
+])
 
-// Eventos enviados a App.vue
-const emit = defineEmits(['guardado', 'cancelar'])
-
-
-// Comprobar si estamos editando
 const editando = props.item !== null
 
-
-// Campos del formulario
 const nombre = ref(
     editando ? props.item.name : ''
 )
@@ -38,19 +41,27 @@ const cantidad = ref(
     editando ? props.item.quantity : 0
 )
 
-
-// Estados del formulario
 const guardando = ref(false)
 const error = ref('')
 const errores = ref({})
 
-
-// Guardar producto
 async function guardar() {
 
-    guardando.value = true
+    if (guardando.value) return
+
     error.value = ''
     errores.value = {}
+
+    if (!nombre.value.trim()) {
+
+        errores.value = {
+            name: ['El nombre es obligatorio']
+        }
+
+        return
+    }
+
+    guardando.value = true
 
     const datos = {
         name: nombre.value,
@@ -61,31 +72,53 @@ async function guardar() {
 
     try {
 
+        if (!enLinea.value) {
+
+            await guardarPendiente(
+                editando ? 'editar' : 'crear',
+                editando ? props.item.id : null,
+                datos
+            )
+
+            emit(
+                'guardado',
+                'Guardado sin conexión. Se enviará cuando vuelva Internet.'
+            )
+
+            return
+        }
+
         if (editando) {
 
-            await actualizarItem(props.item.id, datos)
+            await actualizarItem(
+                props.item.id,
+                datos
+            )
 
         } else {
 
             await crearItem(datos)
-
         }
 
-        emit('guardado')
+        emit(
+            'guardado',
+            editando
+                ? 'Item actualizado.'
+                : 'Item creado.'
+        )
 
     } catch (e) {
 
         error.value = e.message
+
         errores.value = e.detalles || {}
 
     } finally {
 
         guardando.value = false
-
     }
 }
 </script>
-
 
 <template>
 
@@ -106,7 +139,6 @@ async function guardar() {
             {{ errores.name.join(', ') }}
         </small>
 
-
         <label>Descripción (opcional)</label>
 
         <textarea
@@ -117,7 +149,6 @@ async function guardar() {
         <small v-if="errores.description">
             {{ errores.description.join(', ') }}
         </small>
-
 
         <label>Precio</label>
 
@@ -131,7 +162,6 @@ async function guardar() {
             {{ errores.price.join(', ') }}
         </small>
 
-
         <label>Cantidad</label>
 
         <input
@@ -144,14 +174,12 @@ async function guardar() {
             {{ errores.quantity.join(', ') }}
         </small>
 
-
         <button
             type="submit"
             :disabled="guardando"
         >
             {{ guardando ? 'Guardando...' : 'Guardar' }}
         </button>
-
 
         <button
             type="button"

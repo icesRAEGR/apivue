@@ -1,17 +1,13 @@
-
 const API_URL = 'https://rubrika.mx/api/v1'
-
 
 export async function obtenerToken(correo, licencia) {
 
     const respuesta = await fetch(`${API_URL}/auth/token`, {
         method: 'POST',
-
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json'
         },
-
         body: JSON.stringify({
             email: correo,
             license_key: licencia
@@ -29,12 +25,9 @@ export async function obtenerToken(correo, licencia) {
     return datos
 }
 
-
 export async function obtenerPerfil() {
-
     return peticionConToken('/me')
 }
-
 
 async function peticionConToken(ruta, opciones = {}) {
 
@@ -51,9 +44,7 @@ async function peticionConToken(ruta, opciones = {}) {
     try {
 
         respuesta = await fetch(`${API_URL}${ruta}`, {
-
             ...opciones,
-
             headers: {
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json',
@@ -74,13 +65,16 @@ async function peticionConToken(ruta, opciones = {}) {
 
         localStorage.removeItem('token')
 
-        throw new Error(
+        const error = new Error(
             'Tu token no es válido o ya expiró. Vuelve a iniciar sesión.'
         )
+
+        error.status = 401
+
+        throw error
     }
 
     if (respuesta.status === 204) {
-
         return null
     }
 
@@ -94,12 +88,13 @@ async function peticionConToken(ruta, opciones = {}) {
 
         error.detalles = datos.details || {}
 
+        error.status = respuesta.status
+
         throw error
     }
 
     return datos
 }
-
 
 export async function obtenerItems(busqueda = '', pagina = 1) {
 
@@ -115,39 +110,30 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
     return peticionConToken(`/items?${parametros}`)
 }
 
-
 export async function obtenerItem(id) {
 
     return peticionConToken(`/items/${id}`)
 }
 
-
 export async function crearItem(datos) {
 
     return peticionConToken('/items', {
-
         method: 'POST',
-
         body: JSON.stringify(datos)
     })
 }
-
 
 export async function actualizarItem(id, datos) {
 
     return peticionConToken(`/items/${id}`, {
-
         method: 'PATCH',
-
         body: JSON.stringify(datos)
     })
 }
 
-
 export async function eliminarItem(id) {
 
     return peticionConToken(`/items/${id}`, {
-
         method: 'DELETE'
     })
 }
